@@ -1,0 +1,39 @@
+; Engine configuration file.
+; SUMBAL BATTLE ROYALE — Phase 1 Clean Foundation (Godot 4.3)
+
+config_version=5
+
+[application]
+
+config/name="SUMBAL BATTLE ROYALE"
+config/description="Offline-first 3D Battle Royale & Clash Squad game inspired by Sumbal-Inderkote, Bandipora, J&K."
+run/main_scene="res://scenes/main_menu.tscn"
+config/features=PackedStringArray("4.3", "GL Compatibility")
+boot_splash/bg_color=Color(0.05, 0.05, 0.07, 1)
+
+[autoload]
+
+GameConfig="*res://scripts/core/game_config.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/mode=0
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=0
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=false
+pointing/emulate_mouse_from_touch=true
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+environment/defaults/default_clear_color=Color(0.45, 0.62, 0.82, 1)
+anti_aliasing/quality/msaa_3d=0
+lights_and_shadows/directional_shadow/size=1024
