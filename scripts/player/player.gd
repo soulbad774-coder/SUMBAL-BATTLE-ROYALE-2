@@ -108,7 +108,7 @@ func _update_stance() -> void:
 			_body_mesh.scale = Vector3(1.0, 0.36, 1.35)
 
 func start_reload() -> void:
-	var w := get_current_weapon()
+	var w: Dictionary = get_current_weapon()
 	if reload_timer > 0.0 or mag_ammo >= int(w["mag_size"]) or reserve_ammo <= 0:
 		return
 	reload_timer = float(w["reload_time"])
@@ -152,28 +152,32 @@ func _physics_process(delta: float) -> void:
 	if reload_timer > 0.0:
 		reload_timer -= delta
 		if reload_timer <= 0.0:
-			var w := get_current_weapon()
-			var need := int(w["mag_size"]) - mag_ammo
-			var load_amt := mini(need, reserve_ammo)
+			var w: Dictionary = get_current_weapon()
+			var need: int = int(w["mag_size"]) - mag_ammo
+			var load_amt: int = mini(need, reserve_ammo)
 			mag_ammo += load_amt
 			reserve_ammo -= load_amt
 
 	if not is_on_floor():
 		velocity.y -= 18.0 * delta
 
-	var input_vec := touch_move
+	var input_vec: Vector2 = touch_move
 	if input_vec.length() < 0.05:
 		input_vec = Vector2(
 			Input.get_axis("ui_left", "ui_right"),
 			Input.get_axis("ui_up", "ui_down")
 		)
-		if Input.is_key_pressed(KEY_A): input_vec.x -= 1.0
-		if Input.is_key_pressed(KEY_D): input_vec.x += 1.0
-		if Input.is_key_pressed(KEY_W): input_vec.y -= 1.0
-		if Input.is_key_pressed(KEY_S): input_vec.y += 1.0
+		if Input.is_key_pressed(KEY_A):
+			input_vec.x -= 1.0
+		if Input.is_key_pressed(KEY_D):
+			input_vec.x += 1.0
+		if Input.is_key_pressed(KEY_W):
+			input_vec.y -= 1.0
+		if Input.is_key_pressed(KEY_S):
+			input_vec.y += 1.0
 	input_vec = input_vec.limit_length(1.0)
 
-	var move_speed := 7.2
+	var move_speed: float = 7.2
 	if stance == 1:
 		move_speed = 4.2
 	elif stance == 2:
@@ -181,11 +185,11 @@ func _physics_process(delta: float) -> void:
 	elif is_sprinting or Input.is_key_pressed(KEY_SHIFT):
 		move_speed = 10.6
 
-	var dir := (Basis(Vector3.UP, yaw) * Vector3(input_vec.x, 0.0, input_vec.y)).normalized()
+	var dir: Vector3 = (Basis(Vector3.UP, yaw) * Vector3(input_vec.x, 0.0, input_vec.y)).normalized()
 	velocity.x = dir.x * move_speed
 	velocity.z = dir.z * move_speed
 
-	# Free Fire-style smooth Auto-Aim / Aim Assist when aiming or firing
+	# Free Fire-style smooth Auto-Aim / Aim Assist
 	if GameConfig.auto_aim_enabled:
 		_apply_free_fire_auto_aim(delta)
 
@@ -194,8 +198,7 @@ func _physics_process(delta: float) -> void:
 	_camera.fov = lerpf(_camera.fov, 46.0 if is_aiming else 74.0, 12.0 * delta)
 
 	move_and_slide()
-	# Keep within 1km radius boundary
-	var flat := Vector2(global_position.x, global_position.z)
+	var flat: Vector2 = Vector2(global_position.x, global_position.z)
 	if flat.length() > 985.0:
 		flat = flat.normalized() * 985.0
 		global_position.x = flat.x
@@ -203,36 +206,37 @@ func _physics_process(delta: float) -> void:
 
 func _apply_free_fire_auto_aim(delta: float) -> void:
 	var best_target: Node3D = null
-	var best_angle := deg_to_rad(GameConfig.auto_aim_fov_deg)
-	var cam_pos := _camera.global_position
-	var cam_fwd := -_camera.global_transform.basis.z
-	var space := get_world_3d().direct_space_state
+	var best_angle: float = deg_to_rad(GameConfig.auto_aim_fov_deg)
+	var cam_pos: Vector3 = _camera.global_position
+	var cam_fwd: Vector3 = -_camera.global_transform.basis.z
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 
-	for node in get_tree().get_nodes_in_group("combatants"):
-		if node == self or not is_instance_valid(node):
+	for raw_node in get_tree().get_nodes_in_group("combatants"):
+		var node: Node3D = raw_node as Node3D
+		if node == null or node == self or not is_instance_valid(node):
 			continue
 		if not node.get("alive") or node.get("team_id") == team_id:
 			continue
-		var aim_point := node.global_position + Vector3(0.0, 1.32, 0.0)
-		var to_target := aim_point - cam_pos
-		var dist := to_target.length()
+		var aim_point: Vector3 = node.global_position + Vector3(0.0, 1.32, 0.0)
+		var to_target: Vector3 = aim_point - cam_pos
+		var dist: float = to_target.length()
 		if dist > GameConfig.auto_aim_range:
 			continue
-		var angle := cam_fwd.angle_to(to_target.normalized())
+		var angle: float = cam_fwd.angle_to(to_target.normalized())
 		if angle < best_angle:
-			var q := PhysicsRayQueryParameters3D.create(cam_pos, aim_point)
+			var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(cam_pos, aim_point)
 			q.exclude = [self]
-			var hit := space.intersect_ray(q)
-			if hit and hit.collider == node:
+			var hit: Dictionary = space.intersect_ray(q)
+			if hit.size() > 0 and hit["collider"] == node:
 				best_angle = angle
 				best_target = node
 
-	if best_target:
-		var aim_pt := best_target.global_position + Vector3(0.0, 1.32, 0.0)
-		var d := (aim_pt - cam_pos).normalized()
-		var target_yaw := atan2(-d.x, -d.z)
-		var target_pitch := clampf(asin(clampf(d.y, -0.95, 0.95)), -1.15, 1.15)
-		var strength := GameConfig.auto_aim_strength * (1.8 if is_aiming else 1.0)
+	if best_target != null:
+		var aim_pt: Vector3 = best_target.global_position + Vector3(0.0, 1.32, 0.0)
+		var d: Vector3 = (aim_pt - cam_pos).normalized()
+		var target_yaw: float = atan2(-d.x, -d.z)
+		var target_pitch: float = clampf(asin(clampf(d.y, -0.95, 0.95)), -1.15, 1.15)
+		var strength: float = GameConfig.auto_aim_strength * (1.8 if is_aiming else 1.0)
 		yaw = lerp_angle(yaw, target_yaw, clampf(strength * 14.0 * delta, 0.0, 1.0))
 		pitch = lerpf(pitch, target_pitch, clampf(strength * 14.0 * delta, 0.0, 1.0))
 
@@ -242,32 +246,32 @@ func fire() -> void:
 	if mag_ammo <= 0:
 		start_reload()
 		return
-	var w := get_current_weapon()
+	var w: Dictionary = get_current_weapon()
 	fire_cooldown = float(w["fire_rate"])
 	mag_ammo -= 1
 
-	var cam_pos := _camera.global_position
-	var cam_fwd := -_camera.global_transform.basis.z
-	var to_pos := cam_pos + cam_fwd * float(w["range"])
-	var space := get_world_3d().direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(cam_pos, to_pos)
+	var cam_pos: Vector3 = _camera.global_position
+	var cam_fwd: Vector3 = -_camera.global_transform.basis.z
+	var to_pos: Vector3 = cam_pos + cam_fwd * float(w["range"])
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(cam_pos, to_pos)
 	q.exclude = [self]
-	var hit := space.intersect_ray(q)
-	if hit and hit.collider and hit.collider.has_method("take_damage"):
-		var victim: Node = hit.collider
-		if victim.get("team_id") == team_id:
-			return
-		var is_head := (hit.position.y - victim.global_position.y) >= 1.38
-		var dmg := float(w["damage"]) * (float(w["headshot_mult"]) if is_head else 1.0)
-		victim.take_damage(dmg, self)
-		emit_signal("hit_confirmed", is_head, dmg)
+	var hit: Dictionary = space.intersect_ray(q)
+	if hit.size() > 0 and hit["collider"] is Node3D:
+		var victim: Node3D = hit["collider"] as Node3D
+		if victim.has_method("take_damage") and victim.get("team_id") != team_id:
+			var hit_pos: Vector3 = hit["position"]
+			var is_head: bool = (hit_pos.y - victim.global_position.y) >= 1.38
+			var dmg: float = float(w["damage"]) * (float(w["headshot_mult"]) if is_head else 1.0)
+			victim.take_damage(dmg, self)
+			emit_signal("hit_confirmed", is_head, dmg)
 
 func take_damage(amount: float, attacker: Node = null) -> void:
 	if not alive:
 		return
-	var remaining := amount
+	var remaining: float = amount
 	if armor > 0.0:
-		var absorbed := minf(armor, remaining * 0.45)
+		var absorbed: float = minf(armor, remaining * 0.45)
 		armor -= absorbed
 		remaining -= absorbed
 	health -= remaining
