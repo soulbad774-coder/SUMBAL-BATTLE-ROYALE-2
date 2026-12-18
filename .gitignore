@@ -1,0 +1,11 @@
+.godot/
+/android/build/
+build/
+export/
+*.translation
+*.import.cache
+*.tmp
+*.keystore
+*.jks
+local.properties
+.DS_Store
